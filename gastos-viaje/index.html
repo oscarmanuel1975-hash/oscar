@@ -101,6 +101,7 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
   var armedDelete = null;
   var lastPeopleKey = "";
   var forceNext = false;
+  var errNote = "";
 
   // ---------- utilidades ----------
   function $(id) { return document.getElementById(id); }
@@ -172,21 +173,36 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     try { var c = JSON.parse(lsGet("cfg") || "null"); if (c && c.people) cfg = c; } catch (e) {}
     try { var x = JSON.parse(lsGet("exp") || "null"); if (Array.isArray(x)) expenses = x; } catch (e) {}
   }
+  function cloudFail(err) {
+    if (mode !== "cloud") return;
+    mode = "local"; errNote = ((err && err.code) ? err.code + ": " : "") + ((err && err.message) || "sin respuesta");
+    saveLocal(); forceNext = true; render();
+  }
+  function cloudWrite(p) {
+    return new Promise(function (res) {
+      var done = false, t = setTimeout(function () { if (!done) { done = true; cloudFail({ message: "la nube no responde" }); res(); } }, 8000);
+      p.then(function () { if (!done) { done = true; clearTimeout(t); } res(); },
+             function (err) { if (!done) { done = true; clearTimeout(t); cloudFail(err); } res(); });
+    });
+  }
   function putConfig() {
     if (mode === "pending") { toast("Cargando datos, espera un momento"); return Promise.reject(new Error("pending")); }
-    if (mode === "cloud") return db.doc("trip/config").set(cfg).then(function () { forceNext = true; render(); }).catch(fail);
-    saveLocal(); forceNext = true; render(); return Promise.resolve();
+    forceNext = true; render();
+    if (mode === "cloud") return cloudWrite(db.doc("trip/config").set(cfg));
+    saveLocal(); return Promise.resolve();
   }
   function putExpense(e) {
     if (mode === "pending") { toast("Cargando datos, espera un momento"); return Promise.reject(new Error("pending")); }
-    if (mode === "cloud") return db.collection("expenses").doc(e.id).set(e).catch(fail);
     var k = expenses.findIndex(function (x) { return x.id === e.id; });
     if (k >= 0) expenses[k] = e; else expenses.push(e);
-    sortExpenses(); saveLocal(); render(); return Promise.resolve();
+    sortExpenses();
+    if (mode === "cloud") return cloudWrite(db.collection("expenses").doc(e.id).set(e));
+    saveLocal(); render(); return Promise.resolve();
   }
   function removeExpense(id) {
-    if (mode === "cloud") return db.collection("expenses").doc(id).delete().catch(fail);
-    expenses = expenses.filter(function (x) { return x.id !== id; }); saveLocal(); render(); return Promise.resolve();
+    expenses = expenses.filter(function (x) { return x.id !== id; });
+    if (mode === "cloud") { render(); return cloudWrite(db.collection("expenses").doc(id).delete()); }
+    saveLocal(); render(); return Promise.resolve();
   }
   function fail(err) { toast("No se pudo guardar: " + ((err && err.message) || "error")); }
   function sortExpenses() { expenses.sort(function (a, b) { return (b.date || "").localeCompare(a.date || "") || (b.ts || 0) - (a.ts || 0); }); }
@@ -198,12 +214,14 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
       if (!d) { clearTimeout(timer); goLocal(); return; }
       db = d; mode = "cloud"; clearTimeout(timer);
       db.doc("trip/config").onSnapshot(function (s) {
+        if (mode !== "cloud") return;
         if (s.exists) { var c = s.data(); cfg = { trip: c.trip || "Mi viaje", currency: c.currency || "EUR", people: c.people || [] }; }
         afterData();
-      }, function () { goLocal(); });
+      }, function (err) { cloudFail(err); });
       db.collection("expenses").onSnapshot(function (s) {
+        if (mode !== "cloud") return;
         expenses = s.docs.map(function (d) { return d.data(); }); sortExpenses(); afterData();
-      }, function () { goLocal(); });
+      }, function (err) { cloudFail(err); });
     }).catch(function () { clearTimeout(timer); goLocal(); });
   }
   function goLocal() { if (mode === "cloud") return; mode = "local"; loadLocal(); sortExpenses(); afterData(); }
@@ -227,7 +245,7 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     $("tripSub").textContent = cfg.people.length ? cfg.people.length + " viajeros · " + expenses.length + " gastos · " + money(total) : "Añade a los viajeros para empezar";
     var b = $("banner"); b.textContent = "";
     if (mode === "pending") b.appendChild(h("div", { class: "banner", text: "Cargando datos…" }));
-    if (mode === "local") b.appendChild(h("div", { class: "banner", text: "Modo local: los datos se guardan solo en este teléfono y no se comparten con otros viajeros." }));
+    if (mode === "local") b.appendChild(h("div", { class: "banner", text: "Modo local: los datos se guardan solo en este teléfono y no se comparten con otros viajeros." + (errNote ? " (Fallo de la nube: " + errNote + ")" : "") }));
     document.querySelectorAll("nav button").forEach(function (btn) { btn.setAttribute("aria-selected", btn.dataset.tab === tab ? "true" : "false"); });
     var v = $("view"), active = document.activeElement, typing = active && v.contains(active) && /INPUT|SELECT/.test(active.tagName);
     if (typing && !forceNext) return; // no pisar lo que se está escribiendo
