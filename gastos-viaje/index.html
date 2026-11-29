@@ -1,0 +1,385 @@
+<title>Gastos del viaje</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Diseño: una columna estrecha pensada para el pulgar. Cuatro pestañas fijas arriba, formulario grande, cuentas claras al final. */
+:root {
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --ink: #14211f;
+  --muted: #5d6b68;
+  --line: #d9e0de;
+  --accent: #0d6b66;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefed;
+  --plus: #1b7a43;
+  --minus: #b3361f;
+  --font-head: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1716; --surface: #18221f; --ink: #e8efed; --muted: #97a8a4; --line: #2b3935;
+    --accent: #4fc2ba; --accent-ink: #062321; --accent-soft: #1c3835; --plus: #5fcf8a; --minus: #ff8a73;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1716; --surface: #18221f; --ink: #e8efed; --muted: #97a8a4; --line: #2b3935;
+  --accent: #4fc2ba; --accent-ink: #062321; --accent-soft: #1c3835; --plus: #5fcf8a; --minus: #ff8a73;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.4; }
+* { box-sizing: border-box; }
+.wrap { max-width: 520px; margin: 0 auto; padding-block: 12px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-family: var(--font-head); font-size: 1.35rem; margin: 4px 0 2px; text-wrap: balance; }
+h2 { font-family: var(--font-head); font-size: 1.05rem; margin: 0 0 8px; }
+.sub { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
+.banner { background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: 8px 12px; font-size: .85rem; margin-bottom: 12px; }
+nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 12px; margin-bottom: 16px; }
+nav button { border: 0; background: transparent; color: var(--muted); font: 600 .85rem var(--font-body); padding: 10px 2px; border-radius: 9px; min-height: 44px; }
+nav button[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+label.f { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 6px; }
+input[type=text], input[type=date], input[type=number], input[type=search], select {
+  width: 100%; font: 400 1.05rem var(--font-body); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-height: 48px; }
+.amount { font: 600 2rem var(--font-head); text-align: left; padding: 10px 12px; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 .95rem var(--font-body);
+  padding: 10px 14px; border-radius: 999px; min-height: 44px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn { display: block; width: 100%; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink);
+  font: 700 1.05rem var(--font-body); padding: 14px; min-height: 52px; margin-top: 18px; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); margin-top: 8px; }
+.btn.small { display: inline-block; width: auto; min-height: 44px; padding: 10px 16px; margin-top: 0; font-size: .95rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: baseline; }
+.row .t { font-weight: 600; overflow-wrap: anywhere; }
+.row .m { color: var(--muted); font-size: .85rem; grid-column: 1; }
+.num { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
+.acts { display: flex; gap: 8px; grid-column: 1 / -1; margin-top: 6px; }
+.acts button { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px; padding: 8px 14px; min-height: 40px; font: 500 .9rem var(--font-body); }
+.acts button.danger { color: var(--minus); border-color: var(--minus); }
+.pos { color: var(--plus); } .neg { color: var(--minus); }
+.total { font: 700 1.9rem var(--font-head); font-variant-numeric: tabular-nums; }
+.empty { color: var(--muted); text-align: center; padding: 28px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.pill-row { display: flex; gap: 8px; align-items: center; }
+.pill-row input { flex: 1; min-width: 0; }
+.pill-row button { border: 1px solid var(--line); background: transparent; color: var(--minus); border-radius: 10px; min-height: 48px; padding: 0 14px; font: 600 .9rem var(--font-body); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: .9rem; z-index: 20; }
+.stack { display: grid; gap: 12px; }
+</style>
+
+<div class="wrap">
+  <h1 id="tripTitle">Gastos del viaje</h1>
+  <p class="sub" id="tripSub"></p>
+  <div id="banner"></div>
+  <nav role="tablist" aria-label="Secciones">
+    <button role="tab" id="tab-add" data-tab="add" aria-selected="true">Anotar</button>
+    <button role="tab" id="tab-list" data-tab="list" aria-selected="false">Gastos</button>
+    <button role="tab" id="tab-bal" data-tab="bal" aria-selected="false">Saldos</button>
+    <button role="tab" id="tab-set" data-tab="set" aria-selected="false">Viaje</button>
+  </nav>
+  <main id="view"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+  var CATS = ["Comida", "Alojamiento", "Transporte", "Ocio", "Compras", "Otros"];
+  var SYMBOLS = { EUR: "€", USD: "$", GBP: "£", MXN: "$", COP: "$", ARS: "$", CHF: "CHF", MAD: "MAD" };
+  var cfg = { trip: "Mi viaje", currency: "EUR", people: [] };
+  var expenses = [];
+  var tab = "add";
+  var mode = "pending"; // pending | cloud | local
+  var db = null;
+  var form = blankForm();
+  var armedDelete = null;
+  var lastPeopleKey = "";
+
+  // ---------- utilidades ----------
+  function $(id) { return document.getElementById(id); }
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === "text") el.textContent = attrs[k];
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) el.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function blankForm() { return { id: null, desc: "", amount: "", payer: lsGet("payer") || null, split: null, date: today(), cat: "Comida" }; }
+  function lsGet(k) { try { return localStorage.getItem("gv_" + k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem("gv_" + k, v); } catch (e) {} }
+  function money(c) {
+    var v = (c / 100);
+    try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: cfg.currency }).format(v); }
+    catch (e) { return v.toFixed(2) + " " + cfg.currency; }
+  }
+  function parseCents(s) {
+    var n = parseFloat(String(s).replace(/\s/g, "").replace(",", "."));
+    if (!isFinite(n) || n <= 0) return 0;
+    return Math.round(n * 100);
+  }
+  function name(id) { for (var i = 0; i < cfg.people.length; i++) if (cfg.people[i].id === id) return cfg.people[i].name; return "(eliminado)"; }
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2200); }
+  function fmtDate(s) { try { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("es-ES", { day: "numeric", month: "short" }); } catch (e) { return s; } }
+
+  // ---------- cálculo de cuentas ----------
+  function shares(e) {
+    // reparto igualitario en céntimos; el resto va a los primeros
+    var n = e.split.length, base = Math.floor(e.cents / n), rest = e.cents - base * n, out = {};
+    e.split.forEach(function (id, i) { out[id] = base + (i < rest ? 1 : 0); });
+    return out;
+  }
+  function balances() {
+    var paid = {}, owed = {};
+    cfg.people.forEach(function (p) { paid[p.id] = 0; owed[p.id] = 0; });
+    expenses.forEach(function (e) {
+      paid[e.payer] = (paid[e.payer] || 0) + e.cents;
+      var s = shares(e);
+      Object.keys(s).forEach(function (id) { owed[id] = (owed[id] || 0) + s[id]; });
+    });
+    var ids = Object.keys(paid).concat(Object.keys(owed).filter(function (k) { return !(k in paid); }));
+    return ids.map(function (id) { return { id: id, paid: paid[id] || 0, owed: owed[id] || 0, net: (paid[id] || 0) - (owed[id] || 0) }; });
+  }
+  function settle(bal) {
+    var cr = [], dr = [], out = [];
+    bal.forEach(function (b) { if (b.net > 0) cr.push({ id: b.id, v: b.net }); else if (b.net < 0) dr.push({ id: b.id, v: -b.net }); });
+    cr.sort(function (a, b) { return b.v - a.v; }); dr.sort(function (a, b) { return b.v - a.v; });
+    var i = 0, j = 0;
+    while (i < dr.length && j < cr.length) {
+      var x = Math.min(dr[i].v, cr[j].v);
+      if (x > 0) out.push({ from: dr[i].id, to: cr[j].id, v: x });
+      dr[i].v -= x; cr[j].v -= x;
+      if (dr[i].v === 0) i++;
+      if (cr[j].v === 0) j++;
+    }
+    return out;
+  }
+
+  // ---------- almacenamiento ----------
+  function saveLocal() { lsSet("cfg", JSON.stringify(cfg)); lsSet("exp", JSON.stringify(expenses)); }
+  function loadLocal() {
+    try { var c = JSON.parse(lsGet("cfg") || "null"); if (c && c.people) cfg = c; } catch (e) {}
+    try { var x = JSON.parse(lsGet("exp") || "null"); if (Array.isArray(x)) expenses = x; } catch (e) {}
+  }
+  function putConfig() {
+    if (mode === "cloud") return db.doc("trip/config").set(cfg).catch(fail);
+    saveLocal(); render(); return Promise.resolve();
+  }
+  function putExpense(e) {
+    if (mode === "cloud") return db.collection("expenses").doc(e.id).set(e).catch(fail);
+    var k = expenses.findIndex(function (x) { return x.id === e.id; });
+    if (k >= 0) expenses[k] = e; else expenses.push(e);
+    sortExpenses(); saveLocal(); render(); return Promise.resolve();
+  }
+  function removeExpense(id) {
+    if (mode === "cloud") return db.collection("expenses").doc(id).delete().catch(fail);
+    expenses = expenses.filter(function (x) { return x.id !== id; }); saveLocal(); render(); return Promise.resolve();
+  }
+  function fail(err) { toast("No se pudo guardar: " + ((err && err.message) || "error")); }
+  function sortExpenses() { expenses.sort(function (a, b) { return (b.date || "").localeCompare(a.date || "") || (b.ts || 0) - (a.ts || 0); }); }
+
+  function start() {
+    var timer = setTimeout(function () { if (mode === "pending") goLocal(); }, 10500);
+    var p = (window.claude && window.claude.use) ? window.claude.use("db") : Promise.resolve(null);
+    p.then(function (d) {
+      if (!d) { clearTimeout(timer); goLocal(); return; }
+      db = d; mode = "cloud"; clearTimeout(timer);
+      db.doc("trip/config").onSnapshot(function (s) {
+        if (s.exists) { var c = s.data(); cfg = { trip: c.trip || "Mi viaje", currency: c.currency || "EUR", people: c.people || [] }; }
+        afterData();
+      }, function () { goLocal(); });
+      db.collection("expenses").onSnapshot(function (s) {
+        expenses = s.docs.map(function (d) { return d.data(); }); sortExpenses(); afterData();
+      }, function () { goLocal(); });
+    }).catch(function () { clearTimeout(timer); goLocal(); });
+  }
+  function goLocal() { if (mode === "cloud") return; mode = "local"; loadLocal(); sortExpenses(); afterData(); }
+  function afterData() {
+    var key = JSON.stringify(cfg.people);
+    if (key !== lastPeopleKey) { lastPeopleKey = key; fixForm(); }
+    if (!cfg.people.length && tab === "add") tab = "set";
+    render();
+  }
+  function fixForm() {
+    var ids = cfg.people.map(function (p) { return p.id; });
+    if (!form.payer || ids.indexOf(form.payer) < 0) form.payer = ids[0] || null;
+    form.split = form.split ? form.split.filter(function (i) { return ids.indexOf(i) >= 0; }) : ids.slice();
+    if (!form.split.length) form.split = ids.slice();
+  }
+
+  // ---------- vistas ----------
+  function render() {
+    $("tripTitle").textContent = cfg.trip || "Gastos del viaje";
+    var total = expenses.reduce(function (s, e) { return s + e.cents; }, 0);
+    $("tripSub").textContent = cfg.people.length ? cfg.people.length + " viajeros · " + expenses.length + " gastos · " + money(total) : "Añade a los viajeros para empezar";
+    var b = $("banner"); b.textContent = "";
+    if (mode === "pending") b.appendChild(h("div", { class: "banner", text: "Cargando datos…" }));
+    if (mode === "local") b.appendChild(h("div", { class: "banner", text: "Modo local: los datos se guardan solo en este teléfono y no se comparten con otros viajeros." }));
+    document.querySelectorAll("nav button").forEach(function (btn) { btn.setAttribute("aria-selected", btn.dataset.tab === tab ? "true" : "false"); });
+    var v = $("view"), active = document.activeElement, typing = active && v.contains(active) && /INPUT|SELECT/.test(active.tagName);
+    if (typing && tab === "add") return; // no pisar lo que se está escribiendo
+    v.textContent = "";
+    if (tab === "add") v.appendChild(viewAdd());
+    else if (tab === "list") v.appendChild(viewList());
+    else if (tab === "bal") v.appendChild(viewBal());
+    else v.appendChild(viewSet());
+  }
+
+  function viewAdd() {
+    var root = h("div");
+    if (!cfg.people.length) { root.appendChild(h("div", { class: "empty", text: "Primero añade a los viajeros en la pestaña Viaje." })); return root; }
+    var f = form;
+    root.appendChild(h("label", { class: "f", for: "fAmount", text: "Importe (" + (SYMBOLS[cfg.currency] || cfg.currency) + ")" }));
+    root.appendChild(h("input", { id: "fAmount", class: "amount", type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "0,00", value: f.amount, oninput: function (e) { f.amount = e.target.value; } }));
+    root.appendChild(h("label", { class: "f", for: "fDesc", text: "Concepto" }));
+    root.appendChild(h("input", { id: "fDesc", type: "text", autocomplete: "off", placeholder: "Cena en el puerto", value: f.desc, oninput: function (e) { f.desc = e.target.value; } }));
+    root.appendChild(h("label", { class: "f", text: "Categoría" }));
+    var cats = h("div", { class: "chips" });
+    CATS.forEach(function (c) { cats.appendChild(h("button", { type: "button", class: "chip", "aria-pressed": f.cat === c ? "true" : "false", text: c, onclick: function () { f.cat = c; keepRender(); } })); });
+    root.appendChild(cats);
+    root.appendChild(h("label", { class: "f", text: "Quién pagó" }));
+    var payers = h("div", { class: "chips" });
+    cfg.people.forEach(function (p) { payers.appendChild(h("button", { type: "button", class: "chip", "aria-pressed": f.payer === p.id ? "true" : "false", text: p.name, onclick: function () { f.payer = p.id; lsSet("payer", p.id); keepRender(); } })); });
+    root.appendChild(payers);
+    root.appendChild(h("label", { class: "f", text: "Se reparte entre" }));
+    var sp = h("div", { class: "chips" });
+    sp.appendChild(h("button", { type: "button", class: "chip", "aria-pressed": f.split.length === cfg.people.length ? "true" : "false", text: "Todos", onclick: function () { f.split = cfg.people.map(function (p) { return p.id; }); keepRender(); } }));
+    cfg.people.forEach(function (p) {
+      sp.appendChild(h("button", { type: "button", class: "chip", "aria-pressed": f.split.indexOf(p.id) >= 0 ? "true" : "false", text: p.name, onclick: function () {
+        var i = f.split.indexOf(p.id); if (i >= 0) f.split.splice(i, 1); else f.split.push(p.id); keepRender(); } }));
+    });
+    root.appendChild(sp);
+    root.appendChild(h("label", { class: "f", for: "fDate", text: "Fecha" }));
+    root.appendChild(h("input", { id: "fDate", type: "date", value: f.date, onchange: function (e) { f.date = e.target.value || today(); } }));
+    var cents = parseCents(f.amount);
+    if (cents && f.split.length) root.appendChild(h("p", { class: "sub", style: "margin-top:12px", text: "Toca " + money(Math.floor(cents / f.split.length)) + " por persona (" + f.split.length + ")." }));
+    root.appendChild(h("button", { type: "button", class: "btn", text: f.id ? "Guardar cambios" : "Guardar gasto", onclick: submit }));
+    if (f.id) root.appendChild(h("button", { type: "button", class: "btn ghost", text: "Cancelar edición", onclick: function () { form = blankForm(); fixForm(); keepRender(); } }));
+    return root;
+  }
+  function keepRender() { var a = document.activeElement; if (a && a.blur && a.tagName === "INPUT") a.blur(); render(); }
+  function submit() {
+    var f = form, cents = parseCents(f.amount);
+    if (!cents) { toast("Escribe un importe mayor que cero"); $("fAmount").focus(); return; }
+    if (!f.payer) { toast("Elige quién pagó"); return; }
+    if (!f.split.length) { toast("Elige entre quién se reparte"); return; }
+    var old = f.id ? expenses.find(function (x) { return x.id === f.id; }) : null;
+    var e = { id: f.id || uid(), desc: f.desc.trim() || f.cat, cents: cents, payer: f.payer, split: f.split.slice(), date: f.date || today(), cat: f.cat, ts: old ? old.ts : Date.now() };
+    putExpense(e).then(function () {
+      toast(f.id ? "Cambios guardados" : "Gasto guardado: " + money(cents));
+      var payer = f.payer; form = blankForm(); form.payer = payer; fixForm();
+      if (mode === "cloud") render(); else keepRender();
+    });
+  }
+
+  function viewList() {
+    var root = h("div");
+    if (!expenses.length) { root.appendChild(h("div", { class: "empty", text: "Todavía no hay gastos. Anota el primero en la pestaña Anotar." })); return root; }
+    var ul = h("ul", { class: "list" });
+    expenses.forEach(function (e) {
+      var who = e.split.length === cfg.people.length ? "todos" : e.split.map(name).join(", ");
+      var li = h("li", { class: "card" }, [h("div", { class: "row" }, [
+        h("div", { class: "t", text: e.desc }), h("div", { class: "num", text: money(e.cents) }),
+        h("div", { class: "m", text: fmtDate(e.date) + " · " + e.cat + " · pagó " + name(e.payer) + " · entre " + who })
+      ])]);
+      var armed = armedDelete === e.id;
+      li.firstChild.appendChild(h("div", { class: "acts" }, [
+        h("button", { type: "button", text: "Editar", onclick: function () { form = { id: e.id, desc: e.desc, amount: String(e.cents / 100).replace(".", ","), payer: e.payer, split: e.split.slice(), date: e.date, cat: e.cat }; tab = "add"; render(); window.scrollTo(0, 0); } }),
+        h("button", { type: "button", class: "danger", text: armed ? "Pulsa otra vez para borrar" : "Borrar", onclick: function () {
+          if (armed) { armedDelete = null; removeExpense(e.id).then(function () { toast("Gasto borrado"); }); }
+          else { armedDelete = e.id; render(); setTimeout(function () { if (armedDelete === e.id) { armedDelete = null; if (tab === "list") render(); } }, 4000); } } })
+      ]));
+      ul.appendChild(li);
+    });
+    root.appendChild(ul);
+    return root;
+  }
+
+  function viewBal() {
+    var root = h("div", { class: "stack" });
+    if (!cfg.people.length || !expenses.length) { root.appendChild(h("div", { class: "empty", text: "Cuando haya gastos aparecerán aquí las cuentas." })); return root; }
+    var total = expenses.reduce(function (s, e) { return s + e.cents; }, 0);
+    root.appendChild(h("div", { class: "card" }, [h("div", { class: "sub", text: "Total gastado" }), h("div", { class: "total", text: money(total) })]));
+    var bal = balances(), st = settle(bal);
+    var pay = h("div", { class: "card" }, [h("h2", { text: "Para dejarlo todo a cero" })]);
+    if (!st.length) pay.appendChild(h("p", { class: "sub", text: "Están todos en paz." }));
+    st.forEach(function (s) { pay.appendChild(h("div", { class: "row", style: "padding:6px 0" }, [h("div", { class: "t", text: name(s.from) + " paga a " + name(s.to) }), h("div", { class: "num", text: money(s.v) })])); });
+    root.appendChild(pay);
+    var det = h("div", { class: "card" }, [h("h2", { text: "Detalle por persona" })]);
+    bal.forEach(function (b) {
+      det.appendChild(h("div", { class: "row", style: "padding:8px 0;border-top:1px solid var(--line)" }, [
+        h("div", { class: "t", text: name(b.id) }),
+        h("div", { class: "num " + (b.net > 0 ? "pos" : b.net < 0 ? "neg" : ""), text: (b.net > 0 ? "+" : "") + money(b.net) }),
+        h("div", { class: "m", text: "Pagó " + money(b.paid) + " · le corresponde " + money(b.owed) })
+      ]));
+    });
+    root.appendChild(det);
+    root.appendChild(h("button", { type: "button", class: "btn ghost small", text: "Copiar resumen", onclick: function () { copy(summary(bal, st, total)); } }));
+    return root;
+  }
+  function summary(bal, st, total) {
+    var L = [cfg.trip + " - total " + money(total)];
+    bal.forEach(function (b) { L.push(name(b.id) + ": pagó " + money(b.paid) + ", le corresponde " + money(b.owed) + ", saldo " + money(b.net)); });
+    if (st.length) { L.push(""); st.forEach(function (s) { L.push(name(s.from) + " paga " + money(s.v) + " a " + name(s.to)); }); }
+    return L.join("\n");
+  }
+  function copy(text) {
+    var ok = function () { toast("Resumen copiado"); };
+    var fallback = function () {
+      var ta = h("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy") ? ok() : toast("No se pudo copiar"); } catch (e) { toast("No se pudo copiar"); }
+      ta.remove();
+    };
+    try { navigator.clipboard.writeText(text).then(ok, fallback); } catch (e) { fallback(); }
+  }
+
+  function viewSet() {
+    var root = h("div");
+    root.appendChild(h("label", { class: "f", for: "sTrip", text: "Nombre del viaje" }));
+    root.appendChild(h("input", { id: "sTrip", type: "text", value: cfg.trip, onchange: function (e) { cfg.trip = e.target.value.trim() || "Mi viaje"; putConfig(); } }));
+    root.appendChild(h("label", { class: "f", for: "sCur", text: "Moneda" }));
+    var sel = h("select", { id: "sCur", onchange: function (e) { cfg.currency = e.target.value; putConfig(); } });
+    Object.keys(SYMBOLS).forEach(function (c) { sel.appendChild(h("option", { value: c, selected: c === cfg.currency, text: c })); });
+    root.appendChild(sel);
+    root.appendChild(h("label", { class: "f", text: "Viajeros" }));
+    cfg.people.forEach(function (p) {
+      root.appendChild(h("div", { class: "pill-row", style: "margin-bottom:8px" }, [
+        h("input", { type: "text", id: "p_" + p.id, "aria-label": "Nombre", value: p.name, onchange: function (e) { p.name = e.target.value.trim() || p.name; putConfig(); } }),
+        h("button", { type: "button", text: "Quitar", onclick: function () {
+          var used = expenses.some(function (x) { return x.payer === p.id || x.split.indexOf(p.id) >= 0; });
+          if (used) { toast("Tiene gastos asignados; bórralos o edítalos antes"); return; }
+          cfg.people = cfg.people.filter(function (q) { return q.id !== p.id; }); putConfig(); } })
+      ]));
+    });
+    var add = h("div", { class: "pill-row" }, [
+      h("input", { id: "newName", type: "text", placeholder: "Nombre del viajero", autocomplete: "off", "aria-label": "Nuevo viajero" }),
+      h("button", { type: "button", style: "color:var(--accent);border-color:var(--accent)", text: "Añadir", onclick: addPerson })
+    ]);
+    root.appendChild(add);
+    root.querySelector("#newName") || 0;
+    add.firstChild.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addPerson(); } });
+    return root;
+  }
+  function addPerson() {
+    var inp = $("newName"), n = inp.value.trim();
+    if (!n) { toast("Escribe un nombre"); return; }
+    if (cfg.people.some(function (p) { return p.name.toLowerCase() === n.toLowerCase(); })) { toast("Ya existe ese nombre"); return; }
+    cfg.people.push({ id: uid(), name: n }); inp.value = "";
+    putConfig().then(function () { tab = tab; if (mode === "cloud") render(); });
+  }
+
+  document.querySelectorAll("nav button").forEach(function (b) { b.addEventListener("click", function () { tab = b.dataset.tab; armedDelete = null; render(); window.scrollTo(0, 0); }); });
+  render();
+  start();
+})();
+</script>
