@@ -100,6 +100,7 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
   var form = blankForm();
   var armedDelete = null;
   var lastPeopleKey = "";
+  var forceNext = false;
 
   // ---------- utilidades ----------
   function $(id) { return document.getElementById(id); }
@@ -172,10 +173,12 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     try { var x = JSON.parse(lsGet("exp") || "null"); if (Array.isArray(x)) expenses = x; } catch (e) {}
   }
   function putConfig() {
-    if (mode === "cloud") return db.doc("trip/config").set(cfg).catch(fail);
-    saveLocal(); render(); return Promise.resolve();
+    if (mode === "pending") { toast("Cargando datos, espera un momento"); return Promise.reject(new Error("pending")); }
+    if (mode === "cloud") return db.doc("trip/config").set(cfg).then(function () { forceNext = true; render(); }).catch(fail);
+    saveLocal(); forceNext = true; render(); return Promise.resolve();
   }
   function putExpense(e) {
+    if (mode === "pending") { toast("Cargando datos, espera un momento"); return Promise.reject(new Error("pending")); }
     if (mode === "cloud") return db.collection("expenses").doc(e.id).set(e).catch(fail);
     var k = expenses.findIndex(function (x) { return x.id === e.id; });
     if (k >= 0) expenses[k] = e; else expenses.push(e);
@@ -227,7 +230,8 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     if (mode === "local") b.appendChild(h("div", { class: "banner", text: "Modo local: los datos se guardan solo en este teléfono y no se comparten con otros viajeros." }));
     document.querySelectorAll("nav button").forEach(function (btn) { btn.setAttribute("aria-selected", btn.dataset.tab === tab ? "true" : "false"); });
     var v = $("view"), active = document.activeElement, typing = active && v.contains(active) && /INPUT|SELECT/.test(active.tagName);
-    if (typing && tab === "add") return; // no pisar lo que se está escribiendo
+    if (typing && !forceNext) return; // no pisar lo que se está escribiendo
+    forceNext = false;
     v.textContent = "";
     if (tab === "add") v.appendChild(viewAdd());
     else if (tab === "list") v.appendChild(viewList());
@@ -374,8 +378,11 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     var inp = $("newName"), n = inp.value.trim();
     if (!n) { toast("Escribe un nombre"); return; }
     if (cfg.people.some(function (p) { return p.name.toLowerCase() === n.toLowerCase(); })) { toast("Ya existe ese nombre"); return; }
+    if (mode === "pending") { toast("Cargando datos, espera un momento"); return; }
     cfg.people.push({ id: uid(), name: n }); inp.value = "";
-    putConfig().then(function () { tab = tab; if (mode === "cloud") render(); });
+    fixForm(); lastPeopleKey = JSON.stringify(cfg.people);
+    inp.blur();
+    putConfig().catch(function () {});
   }
 
   document.querySelectorAll("nav button").forEach(function (b) { b.addEventListener("click", function () { tab = b.dataset.tab; armedDelete = null; render(); window.scrollTo(0, 0); }); });
