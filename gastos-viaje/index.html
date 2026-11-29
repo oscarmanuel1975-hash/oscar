@@ -397,7 +397,7 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     if (!n) { toast("Escribe un nombre"); return; }
     if (cfg.people.some(function (p) { return p.name.toLowerCase() === n.toLowerCase(); })) { toast("Ya existe ese nombre"); return; }
     if (mode === "pending") { toast("Cargando datos, espera un momento"); return; }
-    cfg.people.push({ id: uid(), name: n }); inp.value = "";
+    var np = { id: uid(), name: n }; cfg.people.push(np); if (form.split) form.split.push(np.id); inp.value = "";
     fixForm(); lastPeopleKey = JSON.stringify(cfg.people);
     inp.blur();
     putConfig().catch(function () {});
