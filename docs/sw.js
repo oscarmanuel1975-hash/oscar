@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra sin conexión.
 // Al cambiar archivos, sube el número de versión para que se actualicen.
-var CACHE = "gastos-viaje-v1";
+var CACHE = "gastos-viaje-v2";
 var FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {

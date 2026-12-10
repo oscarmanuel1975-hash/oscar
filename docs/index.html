@@ -11,6 +11,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Gastos del viaje</title>
+
 <style>
 html { color-scheme: light dark; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 body { margin: 0; }
@@ -133,9 +134,10 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
   }
   function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
   function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function blankForm() { return { id: null, desc: "", amount: "", payer: lsGet("payer") || null, split: null, date: today(), cat: "Comida" }; }
+  function blankForm() { scanMsg = ""; return { id: null, desc: "", amount: "", payer: lsGet("payer") || null, split: null, date: today(), cat: "Comida", photo: null }; }
   function lsGet(k) { try { return localStorage.getItem("gv_" + k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem("gv_" + k, v); } catch (e) {} }
+  function lsSet(k, v) { try { localStorage.setItem("gv_" + k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem("gv_" + k); } catch (e) {} }
   function money(c) {
     var v = (c / 100);
     try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: cfg.currency }).format(v); }
@@ -195,7 +197,7 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     if (k >= 0) expenses[k] = e; else expenses.push(e);
     sortExpenses(); saveLocal(); render(); return Promise.resolve();
   }
-  function removeExpense(id) { expenses = expenses.filter(function (x) { return x.id !== id; }); saveLocal(); render(); return Promise.resolve(); }
+  function removeExpense(id) { lsDel("ph_" + id); expenses = expenses.filter(function (x) { return x.id !== id; }); saveLocal(); render(); return Promise.resolve(); }
   function fail(err) { toast("No se pudo guardar: " + ((err && err.message) || "error")); }
   function sortExpenses() { expenses.sort(function (a, b) { return (b.date || "").localeCompare(a.date || "") || (b.ts || 0) - (a.ts || 0); }); }
 
@@ -230,10 +232,91 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     else v.appendChild(viewSet());
   }
 
+
+  /* ---- Lectura de tickets y facturas (foto) ---- */
+  var sampler = null, scanning = false, scanMsg = "";
+  try {
+    if (window.claude && window.claude.use) window.claude.use("sample").then(function (sm) {
+      if (!sm) return;
+      Promise.resolve(sm.limits ? sm.limits() : { images: true }).then(function (l) {
+        if (l && l.images === false) return;
+        sampler = sm; if (tab === "add") render();
+      }).catch(function () { sampler = sm; if (tab === "add") render(); });
+    }).catch(function () {});
+  } catch (e) {}
+  function shrink(file, max, q) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function (bl) { bl ? res(bl) : rej(new Error("No se pudo preparar la imagen")); }, "image/jpeg", q);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("No se pudo abrir la imagen")); };
+      im.src = url;
+    });
+  }
+  function blobToDataURL(bl) {
+    return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { rej(new Error("No se pudo leer la imagen")); }; fr.readAsDataURL(bl); });
+  }
+  function dataURLToBlob(u) {
+    var p = u.split(","), bin = atob(p[1]), n = bin.length, arr = new Uint8Array(n);
+    for (var i = 0; i < n; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: "image/jpeg" });
+  }
+  function attachPhoto(file) {
+    if (!file) return;
+    if (file.type && file.type.indexOf("image/") !== 0) { toast("Sube una foto o captura (JPG, PNG). Los PDF no se pueden adjuntar."); return; }
+    shrink(file, 1200, 0.65).then(blobToDataURL).then(function (u) {
+      form.photo = u; scanMsg = "";
+      if (sampler) scanReceipt(); else keepRender();
+    }).catch(function (err) { toast((err && err.message) || "No se pudo añadir la foto"); });
+  }
+  function scanReceipt() {
+    if (!form.photo || !sampler) return;
+    scanning = true; scanMsg = "Leyendo el ticket…"; keepRender();
+    var prompt = "Lee la imagen de un ticket, factura o recibo y devuelve SOLO un objeto JSON con estas claves: " +
+      "\"fecha\" (fecha de emisión en formato AAAA-MM-DD; si falta el año usa " + today().slice(0, 4) + "; null si no se lee), " +
+      "\"importe\" (número con punto decimal: el TOTAL pagado con impuestos incluidos, no un subtotal ni la entrega en efectivo; null si no se lee), " +
+      "\"concepto\" (texto corto en español: establecimiento y qué se pagó, p. ej. \"Restaurante El Puerto, cena\"), " +
+      "\"categoria\" (exactamente una de: " + CATS.join(", ") + "; elige según el concepto: restaurantes, bares y supermercado = Comida; hoteles y apartamentos = Alojamiento; gasolina, peajes, parking, taxi, tren, avión = Transporte; entradas, excursiones y actividades = Ocio; tiendas y souvenirs = Compras; si dudas = Otros). " +
+      "No inventes nada: si un dato no se ve con claridad, pon null.";
+    var blob;
+    try { blob = dataURLToBlob(form.photo); } catch (e) { scanning = false; scanMsg = "No se pudo leer la foto."; keepRender(); return; }
+    sampler.json(prompt, { images: [blob], cache: false }).then(function (r) {
+      var miss = [];
+      if (r && typeof r.importe === "number" && r.importe > 0) form.amount = String(r.importe).replace(".", ","); else miss.push("importe");
+      if (r && typeof r.fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) form.date = r.fecha; else miss.push("fecha");
+      if (r && typeof r.concepto === "string" && r.concepto.trim()) form.desc = r.concepto.trim().slice(0, 80);
+      if (r && CATS.indexOf(r.categoria) >= 0) form.cat = r.categoria;
+      scanning = false;
+      scanMsg = miss.length ? "No se leyó con claridad: " + miss.join(" y ") + ". Complétalo a mano." : "Datos leídos. Revísalos antes de guardar.";
+      keepRender();
+    }).catch(function (err) {
+      scanning = false; scanMsg = "No se pudo leer el ticket" + (err && err.message ? " (" + err.message + ")" : "") + ". Puedes rellenarlo a mano.";
+      keepRender();
+    });
+  }
+  var shownPhoto = null;
+
   function viewAdd() {
     var root = h("div");
     if (!cfg.people.length) { root.appendChild(h("div", { class: "empty", text: "Primero añade a los viajeros en la pestaña Viaje." })); return root; }
     var f = form;
+    var fi = h("input", { id: "fFile", type: "file", accept: "image/*", style: "display:none", onchange: function (e) { var fl = e.target.files && e.target.files[0]; e.target.value = ""; attachPhoto(fl); } });
+    root.appendChild(fi);
+    if (f.photo) {
+      root.appendChild(h("img", { src: f.photo, alt: "Foto del ticket", style: "display:block;max-width:100%;max-height:200px;margin:0 auto 8px;border-radius:10px;border:1px solid var(--line)" }));
+      var pr = h("div", { class: "chips", style: "margin-bottom:6px" });
+      if (sampler) pr.appendChild(h("button", { type: "button", class: "chip", disabled: scanning, text: scanning ? "Leyendo…" : "Leer datos de la foto", onclick: function () { scanReceipt(); } }));
+      pr.appendChild(h("button", { type: "button", class: "chip", text: "Cambiar foto", onclick: function () { fi.click(); } }));
+      pr.appendChild(h("button", { type: "button", class: "chip", text: "Quitar foto", onclick: function () { form.photo = null; scanMsg = ""; keepRender(); } }));
+      root.appendChild(pr);
+    } else {
+      root.appendChild(h("button", { type: "button", class: "btn ghost", style: "margin:0 0 6px", text: "📷 Añadir foto del ticket o factura", onclick: function () { fi.click(); } }));
+    }
+    if (scanMsg) root.appendChild(h("p", { class: "sub", role: "status", text: scanMsg }));
     root.appendChild(h("label", { class: "f", for: "fAmount", text: "Importe (" + (SYMBOLS[cfg.currency] || cfg.currency) + ")" }));
     root.appendChild(h("input", { id: "fAmount", class: "amount", type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "0,00", value: f.amount, oninput: function (e) { f.amount = e.target.value; } }));
     root.appendChild(h("label", { class: "f", for: "fDesc", text: "Concepto" }));
@@ -270,8 +353,10 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
     if (!f.split.length) { toast("Elige entre quién se reparte"); return; }
     var old = f.id ? expenses.find(function (x) { return x.id === f.id; }) : null;
     var e = { id: f.id || uid(), desc: f.desc.trim() || f.cat, cents: cents, payer: f.payer, split: f.split.slice(), date: f.date || today(), cat: f.cat, ts: old ? old.ts : Date.now() };
+    var photoFail = false;
+    if (f.photo) { if (lsSet("ph_" + e.id, f.photo)) e.photo = true; else photoFail = true; } else lsDel("ph_" + e.id);
     putExpense(e).then(function () {
-      toast(f.id ? "Cambios guardados" : "Gasto guardado: " + money(cents));
+      toast(photoFail ? "Gasto guardado, pero la foto no cabe: libera espacio borrando fotos antiguas" : (f.id ? "Cambios guardados" : "Gasto guardado: " + money(cents)));
       var payer = f.payer; form = blankForm(); form.payer = payer; fixForm();
       keepRender();
     });
@@ -288,8 +373,11 @@ input[type=text], input[type=date], input[type=number], input[type=search], sele
         h("div", { class: "m", text: fmtDate(e.date) + " · " + e.cat + " · pagó " + name(e.payer) + " · entre " + who })
       ])]);
       var armed = armedDelete === e.id;
+      var ph = e.photo ? lsGet("ph_" + e.id) : null;
+      if (ph && shownPhoto === e.id) li.appendChild(h("img", { src: ph, alt: "Foto del ticket", style: "display:block;max-width:100%;margin-top:10px;border-radius:10px;border:1px solid var(--line)" }));
       li.firstChild.appendChild(h("div", { class: "acts" }, [
-        h("button", { type: "button", text: "Editar", onclick: function () { form = { id: e.id, desc: e.desc, amount: String(e.cents / 100).replace(".", ","), payer: e.payer, split: e.split.slice(), date: e.date, cat: e.cat }; tab = "add"; render(); window.scrollTo(0, 0); } }),
+        ph ? h("button", { type: "button", text: shownPhoto === e.id ? "Ocultar foto" : "Ver foto", onclick: function () { shownPhoto = shownPhoto === e.id ? null : e.id; render(); } }) : null,
+        h("button", { type: "button", text: "Editar", onclick: function () { form = { id: e.id, desc: e.desc, amount: String(e.cents / 100).replace(".", ","), payer: e.payer, split: e.split.slice(), date: e.date, cat: e.cat, photo: e.photo ? lsGet("ph_" + e.id) : null }; tab = "add"; render(); window.scrollTo(0, 0); } }),
         h("button", { type: "button", class: "danger", text: armed ? "Pulsa otra vez para borrar" : "Borrar", onclick: function () {
           if (armed) { armedDelete = null; removeExpense(e.id).then(function () { toast("Gasto borrado"); }); }
           else { armedDelete = e.id; render(); setTimeout(function () { if (armedDelete === e.id) { armedDelete = null; if (tab === "list") render(); } }, 4000); } } })
