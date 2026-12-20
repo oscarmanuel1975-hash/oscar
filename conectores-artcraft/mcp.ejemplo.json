@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "photocraft": {
+      "command": "/ruta/absoluta/a/photocraft-cli",
+      "args": ["mcp", "--headless",
+               "--automation-read-root", "/ruta/a/tu/carpeta",
+               "--automation-write-root", "/ruta/a/tu/carpeta"]
+    },
+    "filmcraft": {
+      "command": "/ruta/absoluta/a/filmcraft-cli",
+      "args": ["mcp", "--headless"]
+    }
+  }
+}
